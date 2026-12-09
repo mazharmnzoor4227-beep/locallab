@@ -368,7 +368,7 @@ export const SettingsScreen: React.FC = () => {
         <NavRow
           icon="sparkles"
           title="About & Licences"
-          subtitle="v1.0.1 · Off Grid AI (MIT), OpenCode Mobile (MIT), RMBG-1.4 (Apache-2.0)"
+          subtitle="v1.0.2 · Off Grid AI (MIT), OpenCode Mobile (MIT), RMBG-1.4 (Apache-2.0)"
           onPress={() => navigation.navigate('Licences')}
         />
       </ScrollView>

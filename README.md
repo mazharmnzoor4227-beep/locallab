@@ -21,7 +21,7 @@ Package: `com.mazharansari.locallab`
 
 - **Image Studio (`LocalDream` + `ONNX Runtime`)**
   - **Generate**: On-device Stable Diffusion 1.5 (`Absolute Reality`, `Anything V5` MNN packs) at `512×512` / 20 steps with live previews, step progress, gallery save, share, and image-edit prompt refinement.
-  - **Remove Background**: On-device `RMBG-1.4` (primary) and `U2-Net-P` (light fallback) via `onnxruntime-react-native`, checkerboard preview, and **Save transparent PNG** / **Save white background**.
+  - **Remove Background**: On-device `RMBG-1.4` (primary, ~44 MB) and `U2-Net-P` (light fallback, ~4.6 MB) via `onnxruntime-react-native`, checkerboard preview, and **Save transparent PNG** / **Save white background**. (`BEN3` was evaluated and intentionally not shipped because its `DINOv3 ViT-B/16` `1024×1024` ONNX graph measured ~2.84–4.80 GB peak RSS and ~44–47 s on ARM64 CPU, exceeding 4–6 GB phone RAM limits.)
   - **Upscale**: On-device `Real-ESRGAN x4plus` (`2x` / `4x`) super-resolution.
   - Gallery strip remembering the last 12 studio results.
 

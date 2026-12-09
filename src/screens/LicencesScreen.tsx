@@ -55,7 +55,7 @@ export const LicencesScreen: React.FC = () => {
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <ScreenHeader
         title="About & Licences"
-        subtitle="LocalLab v1.0.1"
+        subtitle="LocalLab v1.0.2"
         onBack={() => navigation.goBack()}
       />
 
@@ -68,7 +68,7 @@ export const LicencesScreen: React.FC = () => {
         >
           <Text style={[type.section, { color: colors.text }]}>LocalLab</Text>
           <Text style={[type.caption, { color: colors.textSecondary, marginTop: 4 }]}>
-            Version 1.0.1 (2) · com.mazharansari.locallab
+            Version 1.0.2 (3) · com.mazharansari.locallab
           </Text>
           <Text style={[type.body, { color: colors.text, marginTop: 10 }]}>
             Everything runs on your phone. Nothing leaves your device.
