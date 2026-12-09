@@ -1,339 +1,120 @@
-import { t } from '@offgrid/i18n';
-import { OnboardingGroupsScreen } from '../screens/OnboardingPicks/OnboardingGroupsScreen';
-import { OnboardingFeaturesScreen } from '../screens/OnboardingPicks/OnboardingFeaturesScreen';
-import { OnboardingGuideScreen } from '../screens/OnboardingPicks/OnboardingGuideScreen';
-import { WhatYouUseScreen } from '../screens/OnboardingPicks/WhatYouUseScreen';
-import React, { useEffect } from 'react';
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Easing, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
-import Icon from 'react-native-vector-icons/Feather';
-import { ProTabScreen } from '../screens/ProTabScreen';
-import { useTheme, useThemedStyles } from '../theme';
-import type { ThemeColors, ThemeShadows } from '../theme';
-import { triggerHaptic } from '../utils/haptics';
-import { useAppStore } from '../stores';
-import {
-  OnboardingScreen,
-  AutoSetupScreen,
-  AdvancedSetupScreen,
-  HomeScreen,
-  ModelsScreen,
-  SettingsScreen,
-  ProjectsScreen,
-  ProjectDetailScreen,
-  ProjectEditScreen,
-  ProjectChatsScreen,
-  KnowledgeBaseScreen,
-  DocumentPreviewScreen,
-  DownloadManagerScreen,
-  ModelSettingsScreen,
-  DeviceInfoScreen,
-  StorageSettingsScreen,
-  SearchModelScreen,
-  SecuritySettingsScreen,
-  EngineUpdatesScreen,
-  GalleryScreen,
-  GalleryImageScreen,
-  GalleryVideoScreen,
-  RemoteServersScreen,
-  RemoteServerEditorScreen,
-  ProDetailScreen,
-  AboutScreen,
-  GuideScreen,
-  GuideTopicScreen,
-  AnalyticsInfoScreen,
-  LanguageScreen,
-  ToolsScreen,
-  WebSearchSettingsScreen,
-} from '../screens';
-import {
-  RootStackParamList,
-  MainTabParamList,
-} from './types';
-import { useRegisteredScreens } from './screenRegistry';
-import { ChatRouteScreen, ChatsTabScreen } from './wideChat';
-import { useWideLayout } from '../hooks/useWideLayout';
+import { useTheme } from '../theme';
+import { KeylineIcon } from '../components/icons/KeylineIcon';
+import { HomeStoreScreen } from '../screens/HomeStoreScreen';
+import { ChatsListScreen } from '../screens/ChatsListScreen';
+import { ChatScreen } from '../screens/ChatScreen';
+import { ImageStudioScreen } from '../screens/ImageStudioScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { VisionScreen } from '../screens/VisionScreen';
+import { VoiceCallScreen } from '../screens/VoiceCallScreen';
+import { DownloadsLibraryScreen } from '../screens/DownloadsLibraryScreen';
+import { ProviderKeysScreen } from '../screens/ProviderKeysScreen';
+import { LicencesScreen } from '../screens/LicencesScreen';
 
-const RootStack = createNativeStackNavigator<RootStackParamList>();
+export type RootStackParamList = {
+  Main: undefined;
+  Chat: { modelId: string; sessionId?: string };
+  Vision: undefined;
+  VoiceCall: undefined;
+  DownloadsLibrary: undefined;
+  ProviderKeys: undefined;
+  Licences: undefined;
+};
+
+export type MainTabParamList = {
+  StoreTab: undefined;
+  ChatsTab: undefined;
+  ImageStudioTab: undefined;
+  SettingsTab: undefined;
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-// Animated tab icon with scale spring on focus
-const TAB_ICON_MAP: Record<string, string> = {
-  HomeTab: 'home',
-  ChatsTab: 'message-circle',
-  ProjectsTab: 'folder',
-  ModelsTab: 'cpu',
-  ProTab: 'award',
-  SettingsTab: 'settings',
-};
-
-const TabBarIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focused }) => {
-  const { colors } = useTheme();
-  const tabStyles = useThemedStyles(createTabBarStyles);
-  const scale = useSharedValue(focused ? 1.1 : 1);
-
-  useEffect(() => {
-    scale.value = withSpring(focused ? 1.1 : 1, { damping: 15, stiffness: 150 });
-
-  }, [focused]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  return (
-    <View style={tabStyles.iconContainer}>
-      <Animated.View style={animatedStyle}>
-        <Icon
-          name={TAB_ICON_MAP[name] || 'circle'}
-          size={22}
-          color={focused ? colors.primary : colors.textMuted}
-        />
-      </Animated.View>
-      {focused && <View style={tabStyles.focusDot} />}
-    </View>
-  );
-};
-
-const createTabBarStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
-  iconContainer: {
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  focusDot: {
-    position: 'absolute' as const,
-    top: -6,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.primary,
-  },
-});
-
-const TAB_FADE = {
-  animation: 'timing' as const,
-  config: { duration: 80, easing: Easing.out(Easing.quad) },
-};
-
-const mainTabsStyles = StyleSheet.create({
-  container: { flex: 1 },
-});
-
-/** On an iPad or a DeX window the tabs become a rail down the left edge. */
-const RAIL_WIDTH = 88;
-
-// Main Tab Navigator
 const MainTabs: React.FC = () => {
-  const { colors, shadows } = useTheme();
+  const { colors, type } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, 20);
-  const tabBarHeight = 60 + bottomInset;
-  // Beside the rail every tab fills the window and lays out its own width (Home's columns, Chats' list
-  // and chat, the Projects and Models grids, Pro and Settings in two columns): no centred phone column.
-  const { wide } = useWideLayout();
 
   return (
-    <View style={mainTabsStyles.container}>
-      <Tab.Navigator
-        backBehavior="history"
-        screenOptions={({ route }) => ({
-          headerShown: false,
-          animation: 'fade',
-          // The stock fade is 150 ms linear, on top of the screen's own render: tabs felt slow.
-          // A short ease-out fade still never pops, but the new tab is there almost at once.
-          transitionSpec: TAB_FADE,
-          lazy: true,
-          ...(wide
-            ? {
-              tabBarPosition: 'left' as const,
-              tabBarVariant: 'material' as const,
-              tabBarLabelPosition: 'below-icon' as const,
-              tabBarStyle: {
-                backgroundColor: colors.surface,
-                borderRightColor: colors.border,
-                width: RAIL_WIDTH,
-              },
-              sceneStyle: { backgroundColor: colors.background },
-            }
-            : {
-              // A phone on its side keeps the upright tab bar: labels under the icons, not beside them.
-              tabBarLabelPosition: 'below-icon' as const,
-              tabBarStyle: {
-                backgroundColor: colors.surface,
-                borderTopColor: colors.border,
-                borderTopWidth: 1,
-                height: tabBarHeight,
-                paddingBottom: bottomInset,
-                paddingTop: 10,
-                ...shadows.medium,
-              },
-            }),
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon name={route.name} focused={focused} />
-          ),
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '500' as const,
-          },
-        })}
-      >
-        <Tab.Screen
-          name="HomeTab"
-          component={HomeScreen}
-          options={{ tabBarLabel: t('Home'), tabBarButtonTestID: 'home-tab' }}
-          listeners={() => ({
-            tabPress: () => { triggerHaptic('selection'); },
-          })}
-        />
-        <Tab.Screen
-          name="ChatsTab"
-          component={ChatsTabScreen}
-          options={{ tabBarLabel: t('Chats'), tabBarButtonTestID: 'chats-tab' }}
-          listeners={() => ({
-            tabPress: () => { triggerHaptic('selection'); },
-          })}
-        />
-        <Tab.Screen
-          name="ProjectsTab"
-          component={ProjectsScreen}
-          options={{ tabBarLabel: t('Projects'), tabBarButtonTestID: 'projects-tab' }}
-          listeners={() => ({
-            tabPress: () => { triggerHaptic('selection'); },
-          })}
-        />
-        <Tab.Screen
-          name="ModelsTab"
-          component={ModelsScreen}
-          options={{ tabBarLabel: t('Models'), tabBarButtonTestID: 'models-tab' }}
-          listeners={() => ({
-            tabPress: () => { triggerHaptic('selection'); },
-          })}
-        />
-        <Tab.Screen
-          name="ProTab"
-          component={ProTabScreen}
-          options={{ tabBarLabel: t('Pro'), tabBarButtonTestID: 'pro-tab' }}
-          listeners={() => ({
-            tabPress: () => { triggerHaptic('selection'); },
-          })}
-        />
-        <Tab.Screen
-          name="SettingsTab"
-          component={SettingsScreen}
-          options={{ tabBarLabel: t('Settings'), tabBarButtonTestID: 'settings-tab' }}
-          listeners={() => ({
-            tabPress: () => { triggerHaptic('selection'); },
-          })}
-        />
-      </Tab.Navigator>
-    </View >
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarShowLabel: true,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: type.caption.fontFamily,
+          fontWeight: '500',
+          marginBottom: 2,
+        },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          height: 58 + Math.max(insets.bottom, 8),
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom, 8),
+        },
+        tabBarIcon: ({ color }) => {
+          const name =
+            route.name === 'StoreTab'
+              ? 'store'
+              : route.name === 'ChatsTab'
+              ? 'chat'
+              : route.name === 'ImageStudioTab'
+              ? 'image'
+              : 'settings';
+          return <KeylineIcon name={name} size={22} color={color} />;
+        },
+      })}
+    >
+      <Tab.Screen
+        name="StoreTab"
+        component={HomeStoreScreen}
+        options={{ title: 'Store' }}
+      />
+      <Tab.Screen
+        name="ChatsTab"
+        component={ChatsListScreen}
+        options={{ title: 'Chats' }}
+      />
+      <Tab.Screen
+        name="ImageStudioTab"
+        component={ImageStudioScreen}
+        options={{ title: 'Image Studio' }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{ title: 'Settings' }}
+      />
+    </Tab.Navigator>
   );
 };
 
 export const AppNavigator: React.FC = () => {
-  const { colors } = useTheme();
-  const { wide } = useWideLayout();
-  const hasCompletedOnboarding = useAppStore((s) => s.hasCompletedOnboarding);
-  // Picks started but not finished: a restart resumes on the first pick step.
-  const pickingStarted = useAppStore((s) => s.onboardingPicks !== null);
-  const downloadedModels = useAppStore((s) => s.downloadedModels);
-  // Reactive: screens registered at runtime (Pro activation re-runs loadProFeatures)
-  // mount as real routes live, so navigate('McpServers') works without an app restart.
-  const registeredScreens = useRegisteredScreens();
-
-  // Determine initial route
-  let initialRoute: keyof RootStackParamList = pickingStarted ? 'OnboardingGroups' : 'Onboarding';
-  if (hasCompletedOnboarding) {
-    initialRoute = downloadedModels.length > 0 ? 'Main' : 'AutoSetup';
-  }
-
   return (
-      <RootStack.Navigator
-        initialRouteName={initialRoute}
-        screenOptions={() => ({
+    <NavigationContainer>
+      <Stack.Navigator
+        screenOptions={{
           headerShown: false,
-          // A pushed screen fills the window on a tablet or DeX too: no centred phone column, no blank bands.
-          contentStyle: { backgroundColor: colors.background },
-          animation: 'slide_from_right',
-          gestureEnabled: true,
-          fullScreenGestureEnabled: true,
-          gestureDirection: 'horizontal',
-        })}
+          animation: 'fade_from_bottom',
+        }}
       >
-        <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
-        <RootStack.Screen name="OnboardingGroups" component={OnboardingGroupsScreen} />
-        <RootStack.Screen name="OnboardingFeatures" component={OnboardingFeaturesScreen} />
-        <RootStack.Screen name="OnboardingGuide" component={OnboardingGuideScreen} />
-        <RootStack.Screen name="WhatYouUse" component={WhatYouUseScreen} />
-        <RootStack.Screen name="AutoSetup" component={AutoSetupScreen} />
-        <RootStack.Screen name="AdvancedSetup" component={AdvancedSetupScreen} />
-        <RootStack.Screen name="Main" component={MainTabs} />
-        {/* Wide: the chats list stays put beside the chat, so the chat fades in rather than sliding over it. */}
-        <RootStack.Screen name="Chat" component={ChatRouteScreen} options={wide ? { animation: 'fade' } : undefined} />
-        <RootStack.Screen name="ProjectDetail" component={ProjectDetailScreen} />
-        <RootStack.Screen name="ProjectChats" component={ProjectChatsScreen} />
-        <RootStack.Screen
-          name="ProjectEdit"
-          component={ProjectEditScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }}
-        />
-        <RootStack.Screen name="KnowledgeBase" component={KnowledgeBaseScreen} />
-        <RootStack.Screen name="DocumentPreview" component={DocumentPreviewScreen} />
-        <RootStack.Screen name="ModelSettings" component={ModelSettingsScreen} />
-        <RootStack.Screen name="RemoteServers" component={RemoteServersScreen} />
-        <RootStack.Screen name="RemoteServerEditor" component={RemoteServerEditorScreen} />
-        <RootStack.Screen name="DeviceInfo" component={DeviceInfoScreen} />
-        <RootStack.Screen name="StorageSettings" component={StorageSettingsScreen} />
-        <RootStack.Screen name="SearchModel" component={SearchModelScreen} />
-        <RootStack.Screen name="SecuritySettings" component={SecuritySettingsScreen} />
-        <RootStack.Screen name="EngineUpdates" component={EngineUpdatesScreen} />
-        <RootStack.Screen
-          name="ProDetail"
-          component={ProDetailScreen}
-          options={{ headerShown: false, animation: 'slide_from_bottom' }}
-        />
-        <RootStack.Screen
-          name="About"
-          component={AboutScreen}
-          options={{ headerShown: false }}
-        />
-        <RootStack.Screen name="Guide" component={GuideScreen} />
-        <RootStack.Screen name="GuideTopic" component={GuideTopicScreen} />
-        <RootStack.Screen name="AnalyticsInfo" component={AnalyticsInfoScreen} />
-        <RootStack.Screen name="Language" component={LanguageScreen} />
-        <RootStack.Screen name="Tools" component={ToolsScreen} />
-        <RootStack.Screen name="WebSearchSettings" component={WebSearchSettingsScreen} />
-        <RootStack.Screen
-          name="DownloadManager"
-          component={DownloadManagerScreen}
-          options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }}
-        />
-        {/* A stack screen, not a modal: its Videos, Animate and player screens push on top of it full screen. */}
-        <RootStack.Screen name="Gallery" component={GalleryScreen} />
-        {/* The image and the video player are routes, never modals: Back and the swipe close them. */}
-        <RootStack.Screen
-          name="GalleryImage"
-          component={GalleryImageScreen}
-          options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }}
-        />
-        <RootStack.Screen name="GalleryVideo" component={GalleryVideoScreen} />
-        {registeredScreens.map(s => (
-          <RootStack.Screen
-            key={s.name}
-            name={s.name as any}
-            component={s.component}
-            options={s.options as any}
-          />
-        ))}
-      </RootStack.Navigator>
+        <Stack.Screen name="Main" component={MainTabs} />
+        <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="Vision" component={VisionScreen} />
+        <Stack.Screen name="VoiceCall" component={VoiceCallScreen} />
+        <Stack.Screen name="DownloadsLibrary" component={DownloadsLibraryScreen} />
+        <Stack.Screen name="ProviderKeys" component={ProviderKeysScreen} />
+        <Stack.Screen name="Licences" component={LicencesScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 };

@@ -1,0 +1,577 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "LiquidAI/LFM3-1.7B-GGUF",
+      "name": "LFM3 1.7B",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 1049,
+      "ramGbNeeded": 1.4,
+      "minTier": 4,
+      "quantization": "Q4_K_M",
+      "licence": "LFM Open License v1.0",
+      "recommendedForTiers": [4, 6],
+      "description": "Fast hybrid language model tuned for mobile speed and clear reasoning.",
+      "whyThisModel": "Best default for 4 GB & 6 GB phones — fast, light RAM (~1.4 GB), great Hindi/Urdu + English chat.",
+      "files": [
+        {
+          "name": "LFM3-1.7B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q4_K_M.gguf",
+          "sizeBytes": 1099627808,
+          "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Explain how photosynthesis works in 4 simple bullet points.",
+        "Write a polite reply in Urdu and English declining an invitation.",
+        "Summarize the pros and cons of buying a used car vs a new one."
+      ]
+    },
+    {
+      "id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "name": "Qwen 2.5 0.5B Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 469,
+      "ramGbNeeded": 1.1,
+      "minTier": 2,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [2],
+      "description": "Ultra-compact multilingual assistant that runs smoothly on 2 GB RAM devices.",
+      "whyThisModel": "Best for 2 GB phones — instant replies with minimal battery and memory use.",
+      "files": [
+        {
+          "name": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+          "sizeBytes": 491400032,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Give me 5 quick dinner ideas using rice, eggs, and tomatoes.",
+        "Translate 'Where is the nearest train station?' into Hindi and Urdu.",
+        "Write a short 3-sentence thank-you message."
+      ]
+    },
+    {
+      "id": "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+      "name": "SmolLM2 360M Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 369,
+      "ramGbNeeded": 0.9,
+      "minTier": 2,
+      "quantization": "Q8_0",
+      "licence": "Apache-2.0",
+      "description": "Tiny open-source model from Hugging Face for quick notes and rewrites.",
+      "whyThisModel": "Smallest chat model (~369 MB) — runs even when memory is very tight.",
+      "files": [
+        {
+          "name": "smollm2-360m-instruct-q8_0.gguf",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf",
+          "sizeBytes": 386404992,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Rewrite this sentence clearly: 'Meeting moved to Friday morning at 10.'",
+        "List 3 simple ways to save phone battery.",
+        "Give me a 2-line birthday wish for a friend."
+      ]
+    },
+    {
+      "id": "unsloth/Qwen3-1.7B-GGUF",
+      "name": "Qwen3 1.7B",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 1056,
+      "ramGbNeeded": 1.6,
+      "minTier": 4,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "description": "Qwen3 compact reasoning and multilingual chat model.",
+      "whyThisModel": "Strong reasoning and multilingual quality for 4 GB phones.",
+      "files": [
+        {
+          "name": "Qwen3-1.7B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+          "sizeBytes": 1107409472,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Solve step by step: A train travels 180 km in 2.5 hours. What is its speed?",
+        "Draft a concise weekly study plan for learning Python.",
+        "Explain the difference between RAM and storage simply."
+      ]
+    },
+    {
+      "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "name": "Qwen 2.5 1.5B Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 1066,
+      "ramGbNeeded": 1.6,
+      "minTier": 4,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "description": "Reliable general-purpose chat, summaries, and Q&A in a 1.5B footprint.",
+      "whyThisModel": "Balanced 4 GB all-rounder with solid structured responses.",
+      "files": [
+        {
+          "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+          "sizeBytes": 1117320736,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Compare SQLite and PostgreSQL in a short table.",
+        "Write an email asking for an appointment reschedule.",
+        "Explain what DNS does when you open a website."
+      ]
+    },
+    {
+      "id": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+      "name": "Qwen 2.5 3B Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 2007,
+      "ramGbNeeded": 2.8,
+      "minTier": 6,
+      "quantization": "Q4_K_M",
+      "licence": "Qwen Research / Apache-2.0",
+      "description": "Noticeably smarter writing, multilingual translation, and instruction following.",
+      "whyThisModel": "Great step-up in quality for 6 GB phones without slowing down.",
+      "files": [
+        {
+          "name": "qwen2.5-3b-instruct-q4_k_m.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
+          "sizeBytes": 2104932768,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Help me outline a 5-minute presentation on renewable energy.",
+        "Explain inflation using an everyday grocery example.",
+        "Fix grammar and polish this paragraph for a resume."
+      ]
+    },
+    {
+      "id": "Qwen/Qwen3-4B-GGUF",
+      "name": "Qwen3 4B",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 2382,
+      "ramGbNeeded": 3.2,
+      "minTier": 6,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [6],
+      "description": "High-accuracy Qwen3 4B with thinking mode and rich multilingual fluency.",
+      "whyThisModel": "Best quality-to-speed flagship choice for 6 GB phones.",
+      "files": [
+        {
+          "name": "Qwen3-4B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+          "sizeBytes": 2497280256,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Analyze the trade-offs of microservices vs monolith for a 3-person team.",
+        "Write a short story opening set in a quiet mountain train station.",
+        "Explain recursion with a concrete everyday analogy."
+      ]
+    },
+    {
+      "id": "unsloth/gemma-3-4b-it-GGUF",
+      "name": "Gemma 3 4B Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 2375,
+      "ramGbNeeded": 3.2,
+      "minTier": 6,
+      "quantization": "Q4_K_M",
+      "licence": "Gemma Terms of Use",
+      "description": "Google Gemma 3 4B tuned for natural conversation and clear writing.",
+      "whyThisModel": "Natural tone and crisp summaries on 6 GB+ phones.",
+      "files": [
+        {
+          "name": "gemma-3-4b-it-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
+          "sizeBytes": 2489894016,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Brainstorm 6 practical small-business ideas with low startup cost.",
+        "Explain how public-key encryption works without heavy math.",
+        "Write a clean checklist for preparing for a job interview."
+      ]
+    },
+    {
+      "id": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+      "name": "Qwen 2.5 7B Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 4466,
+      "ramGbNeeded": 5.4,
+      "minTier": 8,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [8],
+      "description": "Desktop-class 7B assistant for deep reasoning, writing, and multilingual work.",
+      "whyThisModel": "Top general model for 8 GB+ phones — rich nuance and accuracy.",
+      "files": [
+        {
+          "name": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+          "url": "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+          "sizeBytes": 4683074240,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Critique this architecture idea: storing offline chat logs in SQLite vs JSON.",
+        "Write a detailed travel itinerary for 3 days in Lahore.",
+        "Explain transformer attention in clear intuitive steps."
+      ]
+    },
+    {
+      "id": "bartowski/Meta-Llama-3.1-8B-Instruct-GGUF",
+      "name": "Llama 3.1 8B Instruct",
+      "category": "chat",
+      "engine": "llama",
+      "sizeMb": 4693,
+      "ramGbNeeded": 5.6,
+      "minTier": 8,
+      "quantization": "Q4_K_M",
+      "licence": "Llama 3.1 Community License",
+      "description": "Meta's flagship 8B open-weights assistant for long-form writing and reasoning.",
+      "whyThisModel": "Flagship 8 GB model — strong English reasoning and long context.",
+      "files": [
+        {
+          "name": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+          "url": "https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+          "sizeBytes": 4920739232,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Draft a structured product requirements doc for a habit tracker app.",
+        "Explain how HTTP/2 differs from HTTP/1.1.",
+        "Give me 5 tough technical interview questions and ideal answers."
+      ]
+    },
+    {
+      "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+      "name": "Qwen 2.5 Coder 1.5B",
+      "category": "coding",
+      "engine": "llama",
+      "sizeMb": 1066,
+      "ramGbNeeded": 1.6,
+      "minTier": 4,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [4],
+      "description": "Code-specialized model for Python, JS/TS, Kotlin, SQL, and shell scripts.",
+      "whyThisModel": "Best coding model for 4 GB phones — fast snippets and bug fixes.",
+      "files": [
+        {
+          "name": "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+          "sizeBytes": 1117320768,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Write a Python function to parse a CSV file and group totals by category.",
+        "Explain why `useEffect` can cause an infinite loop in React and how to fix it.",
+        "Write a bash one-liner to find the 10 largest files in a directory."
+      ]
+    },
+    {
+      "id": "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF",
+      "name": "Qwen 2.5 Coder 3B",
+      "category": "coding",
+      "engine": "llama",
+      "sizeMb": 2007,
+      "ramGbNeeded": 2.8,
+      "minTier": 6,
+      "quantization": "Q4_K_M",
+      "licence": "Qwen Research / Apache-2.0",
+      "recommendedForTiers": [6],
+      "description": "Mid-size coding assistant for multi-function code, tests, and debugging.",
+      "whyThisModel": "Best coding model for 6 GB phones — clean TypeScript, Python & SQL.",
+      "files": [
+        {
+          "name": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+          "sizeBytes": 2104932800,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Write a TypeScript debounce hook with cleanup and unit test.",
+        "Write a SQL query to find duplicate email addresses in a users table.",
+        "Refactor nested if/else validation into clean early returns in Kotlin."
+      ]
+    },
+    {
+      "id": "bartowski/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "name": "Qwen 2.5 Coder 7B",
+      "category": "coding",
+      "engine": "llama",
+      "sizeMb": 4466,
+      "ramGbNeeded": 5.4,
+      "minTier": 8,
+      "quantization": "Q4_K_M",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [8],
+      "description": "Senior-level offline coding model for complex refactors, algorithms, and debugging.",
+      "whyThisModel": "Top coding model for 8 GB phones — near desktop Copilot quality.",
+      "files": [
+        {
+          "name": "Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+          "url": "https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+          "sizeBytes": 4683074336,
+          "role": "primary"
+        }
+      ],
+      "examplePrompts": [
+        "Implement an LRU cache in TypeScript with O(1) get and put.",
+        "Review this async race condition pattern and propose a mutex fix.",
+        "Write a complete REST pagination helper with cursor encoding."
+      ]
+    },
+    {
+      "id": "briaai/RMBG-1.4",
+      "name": "RMBG-1.4 Background Removal",
+      "category": "image",
+      "engine": "onnx-rmbg",
+      "sizeMb": 42,
+      "ramGbNeeded": 0.5,
+      "minTier": 4,
+      "quantization": "INT8 ONNX",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [4, 6, 8],
+      "description": "High-precision subject cutout and transparent PNG background removal.",
+      "whyThisModel": "Primary background remover (~42 MB) — crisp hair & edge cutouts under 30s.",
+      "files": [
+        {
+          "name": "rmbg-1.4-quantized.onnx",
+          "url": "https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx",
+          "sizeBytes": 44403226,
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "AIvocado/u2netp",
+      "name": "U2-Net-P Light Cutout",
+      "category": "image",
+      "engine": "onnx-u2netp",
+      "sizeMb": 4,
+      "ramGbNeeded": 0.2,
+      "minTier": 4,
+      "quantization": "ONNX",
+      "licence": "Apache-2.0",
+      "description": "Ultra-light 4.6 MB fallback background removal for fast cutouts.",
+      "whyThisModel": "Tiny 4.6 MB fallback — finishes in ~1–2 seconds on any phone.",
+      "files": [
+        {
+          "name": "u2netp.onnx",
+          "url": "https://huggingface.co/AIvocado/u2netp/resolve/main/u2netp.onnx",
+          "sizeBytes": 4574879,
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "crustythesockk/RealESRGAN-x4plus-dynamic",
+      "name": "Real-ESRGAN x4plus Upscale",
+      "category": "image",
+      "engine": "onnx-esrgan",
+      "sizeMb": 64,
+      "ramGbNeeded": 0.8,
+      "minTier": 4,
+      "quantization": "ONNX",
+      "licence": "BSD-3-Clause",
+      "recommendedForTiers": [4, 6, 8],
+      "description": "2x and 4x photo & artwork super-resolution upscaler.",
+      "whyThisModel": "Sharpens blurry or small images locally using tiled ONNX inference.",
+      "files": [
+        {
+          "name": "Real-ESRGAN-x4plus.onnx",
+          "url": "https://huggingface.co/crustythesockk/RealESRGAN-x4plus-dynamic/resolve/main/Real-ESRGAN-x4plus.onnx",
+          "sizeBytes": 67051633,
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "xororz/sd-mnn/AbsoluteReality",
+      "name": "SD 1.5 Absolute Reality (Distilled)",
+      "category": "image",
+      "engine": "localdream-mnn",
+      "sizeMb": 1135,
+      "ramGbNeeded": 2.2,
+      "minTier": 4,
+      "quantization": "MNN",
+      "licence": "CreativeML Open RAIL-M",
+      "recommendedForTiers": [4, 6],
+      "warningNote": "512x512 takes ~30–60s on a mid-range CPU. Close other apps before generating.",
+      "description": "Photorealistic Stable Diffusion 1.5 distilled for mobile CPU/OpenCL.",
+      "whyThisModel": "Fits 4 GB & 6 GB phones (~1.1 GB) — generates 512x512 photos completely offline.",
+      "files": [
+        {
+          "name": "AbsoluteReality.zip",
+          "url": "https://huggingface.co/xororz/sd-mnn/resolve/main/AbsoluteReality.zip",
+          "sizeBytes": 1190041452,
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "xororz/sd-mnn/AnythingV5",
+      "name": "SD 1.5 Anything V5 (Illustration)",
+      "category": "image",
+      "engine": "localdream-mnn",
+      "sizeMb": 1136,
+      "ramGbNeeded": 2.2,
+      "minTier": 4,
+      "quantization": "MNN",
+      "licence": "CreativeML Open RAIL-M",
+      "warningNote": "512x512 takes ~30–60s on a mid-range CPU. Close other apps before generating.",
+      "description": "Clean illustration and stylized artwork Stable Diffusion 1.5 model.",
+      "whyThisModel": "Compact 1.1 GB SD 1.5 build for crisp digital art and anime styles.",
+      "files": [
+        {
+          "name": "AnythingV5.zip",
+          "url": "https://huggingface.co/xororz/sd-mnn/resolve/main/AnythingV5.zip",
+          "sizeBytes": 1191044427,
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "ggml-org/SmolVLM-500M-Instruct-GGUF",
+      "name": "SmolVLM 500M Vision",
+      "category": "vision",
+      "engine": "llama-vision",
+      "sizeMb": 520,
+      "ramGbNeeded": 1.2,
+      "minTier": 6,
+      "quantization": "Q8_0",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [6],
+      "description": "Compact multimodal vision model that describes photos, receipts, and charts.",
+      "whyThisModel": "Best vision model for 6 GB phones — lightweight multimodal Q&A.",
+      "files": [
+        {
+          "name": "SmolVLM-500M-Instruct-Q8_0.gguf",
+          "url": "https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/SmolVLM-500M-Instruct-Q8_0.gguf",
+          "sizeBytes": 436806912,
+          "role": "primary"
+        },
+        {
+          "name": "mmproj-SmolVLM-500M-Instruct-Q8_0.gguf",
+          "url": "https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-500M-Instruct-Q8_0.gguf",
+          "sizeBytes": 108783360,
+          "role": "mmproj"
+        }
+      ],
+      "examplePrompts": [
+        "What is in this photo?",
+        "Read any visible text or numbers in this image.",
+        "Describe the main colors and objects in this scene."
+      ]
+    },
+    {
+      "id": "ggml-org/moondream2-20250414-GGUF",
+      "name": "Moondream2 1.86B Vision",
+      "category": "vision",
+      "engine": "llama-vision",
+      "sizeMb": 3575,
+      "ramGbNeeded": 4.5,
+      "minTier": 8,
+      "quantization": "F16",
+      "licence": "Apache-2.0",
+      "recommendedForTiers": [8],
+      "description": "Detailed open-source vision assistant for OCR, diagrams, and scene understanding.",
+      "whyThisModel": "High-detail vision understanding and OCR for 8 GB+ phones.",
+      "files": [
+        {
+          "name": "moondream2-text-model-f16_ct-vicuna.gguf",
+          "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/main/moondream2-text-model-f16_ct-vicuna.gguf",
+          "sizeBytes": 2839535072,
+          "role": "primary"
+        },
+        {
+          "name": "moondream2-mmproj-f16-20250414.gguf",
+          "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/main/moondream2-mmproj-f16-20250414.gguf",
+          "sizeBytes": 909777984,
+          "role": "mmproj"
+        }
+      ],
+      "examplePrompts": [
+        "Explain what is happening in this image in detail.",
+        "Extract the text from this document photo.",
+        "What objects are on the left and right?"
+      ]
+    },
+    {
+      "id": "ggerganov/whisper.cpp-tiny",
+      "name": "Whisper Tiny (Speech-to-Text)",
+      "category": "voice",
+      "engine": "whisper",
+      "sizeMb": 74,
+      "ramGbNeeded": 0.3,
+      "minTier": 2,
+      "quantization": "GGML",
+      "licence": "MIT",
+      "recommendedForTiers": [2, 4, 6, 8],
+      "description": "Fast on-device speech recognition in 99 languages for voice dictation.",
+      "whyThisModel": "Works on every phone (2 GB+) — instant private dictation with zero cloud.",
+      "files": [
+        {
+          "name": "ggml-tiny.bin",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
+          "sizeBytes": 77691713,
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "rhasspy/piper-en_US-lessac-low",
+      "name": "Piper Voice (English US)",
+      "category": "voice",
+      "engine": "piper",
+      "sizeMb": 60,
+      "ramGbNeeded": 0.25,
+      "minTier": 4,
+      "quantization": "ONNX",
+      "licence": "MIT",
+      "recommendedForTiers": [4, 6, 8],
+      "description": "On-device neural text-to-speech voice for reading replies aloud.",
+      "whyThisModel": "Natural offline voice (~60 MB) — reads chat replies without internet.",
+      "files": [
+        {
+          "name": "en_US-lessac-low.onnx",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/en_US-lessac-low.onnx",
+          "sizeBytes": 63201294,
+          "role": "primary"
+        },
+        {
+          "name": "en_US-lessac-low.onnx.json",
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low/en_US-lessac-low.onnx.json",
+          "sizeBytes": 4882,
+          "role": "config"
+        }
+      ]
+    }
+  ]
+}

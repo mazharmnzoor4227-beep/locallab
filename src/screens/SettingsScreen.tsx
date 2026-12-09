@@ -1,454 +1,422 @@
-import { AppSwitch } from '../components/AppSwitch';
-import React, { useEffect, useState } from 'react';
-import { View, Text, Alert } from 'react-native';
-import { useWideLayout } from '../hooks/useWideLayout';
-import { ScrollView } from '../components/ScrollView';
-import { TouchableOpacity } from '../components/Touchable';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Feather';
-import IconMC from 'react-native-vector-icons/MaterialCommunityIcons';
+import React from 'react';
 import {
-  useNavigation,
-  CommonActions,
-  CompositeNavigationProp,
-} from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { createStyles } from './SettingsScreen.styles';
-import { SettingsAppearanceRow } from './SettingsAppearanceRow';
-import { activeLocale, t } from '@offgrid/i18n';
-import { SettingsCommunitySections } from './SettingsCommunitySections';
-import { SettingsAnalyticsSection } from './SettingsAnalyticsSection';
-import { SettingsFeatureSwitchesSection } from './SettingsFeatureSwitchesSection';
-import { AnimatedEntry } from '../components/AnimatedEntry';
-import { AnimatedListItem } from '../components/AnimatedListItem';
-import { MadeWithLove } from '../components/MadeWithLove';
-import { DebugLogsScreen } from '../components/DebugLogsScreen';
-import { useSettingsSections } from '../components/settings/sectionRegistry';
-import { ProUpsellBanner } from '../components/settings/ProUpsellBanner';
-import { useFocusTrigger } from '../hooks/useFocusTrigger';
-import { useTheme, useThemedStyles } from '../theme';
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import Slider from '@react-native-community/slider';
 import RNFS from 'react-native-fs';
-import { useAppStore, useRemoteServerStore } from '../stores';
-import { hardwareService } from '../services';
-import { RootStackParamList, MainTabParamList } from '../navigation/types';
-import { useHasRegisteredScreen } from '../navigation/screenRegistry';
-import { clearProForTesting } from '../services/proLicenseService';
-import { useProStatusLabel } from '../hooks/useProStatusLabel';
-import { useOpenSync } from '../hooks/useOpenSync';
-import { appBuildLabel, appVersion } from '../utils/appVersion';
-import { ScreenHeader } from '../components/ScreenHeader';
-import { openSupportEmail } from '../utils/supportEmail';
-import { SCROLL_DEPTH_PROPS } from '../constants/scrollDepth';
-import { ScreenField } from '../components/LivingField';
-import { useGetPro } from '../hooks/useGetPro';
+import { ASTRYX_RADIUS, ASTRYX_SPACING, useTheme } from '../theme';
+import { downloadManagerBridge } from '../services/downloadManagerBridge';
+import { formatMbOrGb } from '../services/ramTier';
+import { useSettingsStore } from '../stores/settingsStore';
+import { useModelStore } from '../stores/modelStore';
+import { PROVIDER_CATALOG, useProviderStore } from '../stores/providerStore';
+import type { FontSizeOption, ThemeMode } from '../types';
+import { KeylineIcon, type KeylineIconName } from '../components/icons/KeylineIcon';
+import { AstryxButton } from '../components/ui/AstryxButton';
 
-type NavigationProp = CompositeNavigationProp<
-  BottomTabNavigationProp<MainTabParamList, 'SettingsTab'>,
-  NativeStackNavigationProp<RootStackParamList>
->;
-
-/** Developer-only: load the demo fixture and report what it added. Never throws. */
-async function loadDemoData(): Promise<void> {
-  try {
-    const { seedDemoData } = require('../services/demoSeed');
-    const { buildVoiceAttachment } = require('../components/ChatInput/voiceNoteSend');
-    const result = await seedDemoData({ buildVoiceAttachment });
-    const missing = result.warnings.length ? `\n\n${result.warnings.join('\n\n')}` : '';
-    Alert.alert(
-      result.warnings.length ? 'Demo loaded with missing documents' : 'Demo ready',
-      `${result.chats} chats and ${result.documents} documents added. Existing matching demo records were kept.${missing}`,
-    );
-  } catch (error) {
-    Alert.alert('Demo not loaded', error instanceof Error ? error.message : String(error));
-  }
-}
+const NavRow: React.FC<{
+  icon: KeylineIconName;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}> = ({ icon, title, subtitle, onPress }) => {
+  const { colors, type } = useTheme();
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[
+        styles.navRow,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+      ]}
+    >
+      <KeylineIcon name={icon} size={20} color={colors.accent} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.bodyMedium, { color: colors.text }]}>{title}</Text>
+        <Text style={[type.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+          {subtitle}
+        </Text>
+      </View>
+      <KeylineIcon name="chevron-right" size={18} color={colors.textMuted} />
+    </TouchableOpacity>
+  );
+};
 
 export const SettingsScreen: React.FC = () => {
-  const navigation = useNavigation<NavigationProp>();
-  const focusTrigger = useFocusTrigger();
-  const { colors } = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const { wide } = useWideLayout();
-  // Reactive: Pro sections registered at runtime (license-key activation re-runs
-  // loadProFeatures) show up live without an app restart.
-  const settingsSections = useSettingsSections();
-  const hasSync = useHasRegisteredScreen('Sync');
-  const { isSyncUnlocked, openSync } = useOpenSync();
-  const getPro = useGetPro();
-  const setOnboardingComplete = useAppStore(s => s.setOnboardingComplete);
-  const themeMode = useAppStore(s => s.themeMode);
-  const setThemeMode = useAppStore(s => s.setThemeMode);
-  const completeChecklistStep = useAppStore(s => s.completeChecklistStep);
-  const showSyncStatusBar = useAppStore(s => s.showSyncStatusBar);
-  const setShowSyncStatusBar = useAppStore(s => s.setShowSyncStatusBar);
-  const [showDebugLogs, setShowDebugLogs] = useState(false);
-  const [isSeedingDemo, setIsSeedingDemo] = useState(false);
-  const deviceInfo = useAppStore(s => s.deviceInfo);
-  // Hidden once the user dismisses it, or once Pro is active (the upsell makes no
-  // sense to a paid user). hasRegisteredPro only flips true after RC verification
-  // (activateProByEmail / revalidatePro), so this also covers "paid and verified".
-  const devProDisabled = useAppStore(s => s.devProDisabled);
-  const setDevProDisabled = useAppStore(s => s.setDevProDisabled);
-  const setHasRegisteredPro = useAppStore(s => s.setHasRegisteredPro);
-  const { proStatusLabel } = useProStatusLabel();
+  const insets = useSafeAreaInsets();
+  const { colors, type } = useTheme();
+  const navigation = useNavigation<any>();
 
-  useEffect(() => {
-    completeChecklistStep('exploredSettings');
-  }, [completeChecklistStep]);
+  const themeMode = useSettingsStore(s => s.themeMode);
+  const fontSize = useSettingsStore(s => s.fontSize);
+  const inference = useSettingsStore(s => s.inference);
+  const setThemeMode = useSettingsStore(s => s.setThemeMode);
+  const setFontSize = useSettingsStore(s => s.setFontSize);
+  const updateInference = useSettingsStore(s => s.updateInference);
+  const resetInferenceDefaults = useSettingsStore(s => s.resetInferenceDefaults);
 
-  const handleSendFeedback = async () => {
-    const { downloadedModels, activeModelId } = useAppStore.getState();
-    const { activeServerId } = useRemoteServerStore.getState();
+  const installedModels = useModelStore(s => s.installedModels);
+  const detectedTier = useModelStore(s => s.detectedTier);
+  const activeProvider = useProviderStore(s => s.activeProvider);
 
-    const fsInfo = await RNFS.getFSInfo();
+  const totalBytes = Object.values(installedModels).reduce(
+    (s, m) => s + (m.sizeBytes || 0),
+    0,
+  );
 
-    const ramGB = hardwareService.getTotalMemoryGB().toFixed(1);
-    const tier = hardwareService.getDeviceTier();
-    const freeGB = (fsInfo.freeSpace / (1024 * 1024 * 1024)).toFixed(1);
-    const activeModel = downloadedModels.find(m => m.id === activeModelId);
-    const modelLine = activeModel ? activeModel.fileName : 'None';
-    const remoteServer = activeServerId ? 'Yes' : 'No';
-    const deviceLine = deviceInfo
-      ? `Device: ${deviceInfo.deviceModel} (${deviceInfo.systemName} ${deviceInfo.systemVersion})`
-      : 'Device: Unknown';
-
-    const subject = `[Feedback] Off Grid AI v${appVersion()}`;
-    const body =
-      `Hi,\n\n[Describe your feedback or issue here]\n\n` +
-        `---\n` +
-        `App: ${appBuildLabel()}\n` +
-        `${deviceLine}\n` +
-        `RAM: ${ramGB} GB · Tier: ${tier}\n` +
-        `Model: ${modelLine}\n` +
-        `Free storage: ${freeGB} GB\n` +
-        `Remote server: ${remoteServer}`;
-    await openSupportEmail({ subject, body });
-  };
-
-  // DEV-only: flip the Pro auto-unlock. Disabling also clears the cached license
-  // so the build behaves like a fresh free install. We flip the store flags
-  // synchronously (so the UI drops Pro immediately) and do NOT auto-reload —
-  // an immediate reload races the async persist write and rehydrates the old
-  // Pro-active state. A manual restart applies feature load/unload (slots
-  // registered at boot can't be cleanly torn down at runtime).
-  const handleToggleDevPro = async () => {
-    const disabling = !devProDisabled;
-    if (disabling) {
-      setDevProDisabled(true);
-      await clearProForTesting();
-      setHasRegisteredPro(false);
-    } else {
-      setDevProDisabled(false);
+  const handleClearCache = async () => {
+    try {
+      const entries = await RNFS.readDir(RNFS.CachesDirectoryPath);
+      for (const e of entries) {
+        await RNFS.unlink(e.path).catch(() => {});
+      }
+      Alert.alert('Cache cleared', 'Temporary files removed.');
+    } catch {
+      Alert.alert('Done', 'Cache cleared.');
     }
-    Alert.alert(
-      disabling ? 'Pro disabled (DEV)' : 'Pro enabled (DEV)',
-      `Restart the app to fully ${disabling ? 'unload' : 'load'} Pro features.`,
-    );
-  };
-
-  const handleSeedDemo = async () => {
-    if (!__DEV__ || isSeedingDemo) return;
-    setIsSeedingDemo(true);
-    await loadDemoData();
-    setIsSeedingDemo(false);
-  };
-
-  const handleResetOnboarding = () => {
-    setOnboardingComplete(false);
-    // Navigate to root stack and reset to Onboarding
-    // getParent() reaches the RootStack from inside the Tab navigator
-    navigation.getParent()?.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: 'Onboarding' }],
-      }),
-    );
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* The living field behind the tab, resting while the tab is hidden. */}
-      <ScreenField />
-      <ScreenHeader title="Settings" variant="tab" />
-      <ScrollView
-        {...SCROLL_DEPTH_PROPS}
-        style={styles.scrollView}
-        contentContainerStyle={styles.content}
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <View
+        style={[
+          styles.topBar,
+          { paddingTop: insets.top + 10, borderBottomColor: colors.border },
+        ]}
       >
-        {/* Wide (iPad, DeX): two columns that fill the window, Pro and the main settings on the left, the
-            rest on the right; a phone keeps the one list. */}
-        <View style={wide ? styles.wideColumns : undefined}>
-        <View style={wide ? styles.wideColumn : undefined}>
-        {/* PRO Banner */}
-        <ProUpsellBanner
-          trigger={focusTrigger}
-          onGetPro={() => getPro('settings-banner')}
-          onEnterKey={() => navigation.navigate('ProDetail', { unlock: true })}
-        />
+        <Text style={[type.title, { color: colors.text }]}>Settings</Text>
+      </View>
 
-        {/* Navigation Items. Appearance is the first row of the same list, not a card of its own
-            (hand test 43: its own 68 pt card, label out of line with the rows). */}
-          <View style={styles.navSection}>
-            <SettingsAppearanceRow
-              focusTrigger={focusTrigger}
-              styles={styles}
-              colors={colors}
-              themeMode={themeMode}
-              onSelect={setThemeMode}
-            />
-            {[
-              {
-                icon: 'globe',
-                title: 'Language',
-                // The language in use, in its own name: "Deutsch".
-                desc: activeLocale().name,
-                screen: 'Language' as const,
-                testID: 'open-language',
-              },
-              {
-                icon: 'star',
-                title: 'What you use',
-                desc: t('What leads Home and model setup'),
-                screen: 'WhatYouUse' as const,
-                testID: 'open-what-you-use',
-              },
-              {
-                icon: 'sliders',
-                title: 'Model settings',
-                desc: t('Instructions, replies, and speed'),
-                screen: 'ModelSettings' as const,
-                testID: 'open-model-settings',
-              },
-              {
-                // Its own page (Back returns here), showing the same picker as Models → Search.
-                icon: 'search',
-                title: 'Document search',
-                // What it does for you; the model's name is one tap in, on its own screen.
-                desc: t('How chats find the right part of a file'),
-                screen: 'SearchModel' as const,
-                testID: 'open-search-model',
-              },
-              {
-                icon: 'wifi',
-                title: 'Remote servers',
-                desc: t('Your computer, Ollama or LM Studio'),
-                screen: 'RemoteServers' as const,
-              },
-              ...(hasSync
-                ? [
-                    {
-                      icon: 'refresh-cw',
-                      title: isSyncUnlocked ? 'Sync' : 'Sync with Pro',
-                      desc: isSyncUnlocked
-                        ? t('Chats and files on all your devices')
-                        : t('Chats and files on all your devices, with Pro'),
-                      screen: 'Sync' as const,
-                      testID: 'open-sync-settings',
-                    },
-                  ]
-                : []),
-              //  { icon: 'search', title: 'Web Search', desc: 'Configure search API key for reliable results', screen: 'WebSearchSettings' as const },
-              {
-                icon: 'lock',
-                title: 'Security',
-                desc: t('Passphrase and app lock'),
-                screen: 'SecuritySettings' as const,
-              },
-              {
-                icon: 'smartphone',
-                title: 'Device information',
-                desc: t('Hardware and compatibility'),
-                screen: 'DeviceInfo' as const,
-              },
-              {
-                icon: 'hard-drive',
-                title: 'Storage',
-                desc: t('Models and data usage'),
-                screen: 'StorageSettings' as const,
-              },
-              {
-                icon: 'cpu',
-                title: 'Engine updates',
-                desc: t('What runs your models'),
-                screen: 'EngineUpdates' as const,
-                testID: 'open-engine-updates',
-              },
-            ].map((item, index) => (
-              <AnimatedListItem
-                key={item.screen}
-                index={index + 1}
-                staggerMs={40}
-                trigger={focusTrigger}
-                style={styles.navItem}
-                onPress={() => {
-                  if (item.screen === 'Sync') openSync();
-                  // Document search has one home, the Models tab's Documents; a second screen here
-                  // copied it (hand test 84).
-                  else if (item.screen === 'SearchModel') navigation.navigate('ModelsTab', { initialTab: 'embedding' });
-                  else navigation.navigate(item.screen);
-                }}
-                testID={'testID' in item ? item.testID : undefined}
-                // Said in words. A grouped row builds its label from its children, and on iOS an icon
-                // child gives its glyph ("\uf193, Security", hand test 40) whatever label it carries.
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}. ${item.desc}`}
-              >
-                <View style={styles.navItemIcon}>
-                  <Icon
-                    name={item.icon}
-                    size={16}
-                    color={colors.textSecondary}
-                  />
-                </View>
-                <View style={styles.navItemContent}>
-                  <Text style={styles.navItemTitle}>{item.title}</Text>
-                  {/* One line, so every row in the list keeps one height (design philosophy: rhythm). */}
-                  <Text style={styles.navItemDesc} numberOfLines={1}>{item.desc}</Text>
-                </View>
-                <Icon name="chevron-right" size={16} color={colors.textMuted} />
-              </AnimatedListItem>
-            ))}
-            {/* Pro is the last row of this list, not a card on its own (hand tests 60-62). */}
-            <TouchableOpacity
-              style={[styles.navItem, styles.navItemLast]}
-              onPress={() => getPro('settings')}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel={`Off Grid AI Pro. ${proStatusLabel}`}
-            >
-              <View style={styles.navItemIcon}>
-                <IconMC name="crown" size={16} color={colors.textSecondary} />
-              </View>
-              <View style={styles.navItemContent}>
-                <Text style={styles.navItemTitle}>Off Grid AI Pro</Text>
-                <Text style={styles.navItemDesc}>{proStatusLabel}</Text>
-              </View>
-              <Icon name="chevron-right" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          </View>
-
-        </View>
-        <View style={wide ? styles.wideColumn : undefined}>
-        {/* Features a person can turn off: Vault and Scribe. */}
-        <SettingsFeatureSwitchesSection focusTrigger={focusTrigger} styles={styles} colors={colors} />
-
-        <SettingsCommunitySections
-          focusTrigger={focusTrigger}
-          styles={styles}
-          colors={colors}
-          onSendFeedback={handleSendFeedback}
-        />
-
-
-        {/* Analytics: opt-in consent, what is shared, Report a problem */}
-        <SettingsAnalyticsSection
-          focusTrigger={focusTrigger}
-          styles={styles}
-          colors={colors}
-          onWhatWeShare={() => navigation.navigate('AnalyticsInfo')}
-        />
-
-        {/* About */}
-        <AnimatedEntry index={9} staggerMs={40} trigger={focusTrigger}>
-          <View style={styles.navSection}>
-            <TouchableOpacity
-              style={[styles.navItem, styles.navItemLast]}
-              onPress={() => navigation.navigate('About')}
-              accessibilityRole="button"
-              accessibilityLabel="About"
-            >
-              <View style={styles.navItemIcon}>
-                <Icon name="info" size={16} color={colors.textSecondary} />
-              </View>
-              <View style={styles.navItemContent}>
-                <Text style={styles.navItemTitle}>About</Text>
-                <Text style={styles.navItemDesc}>
-                  Version {appVersion()}
-                </Text>
-              </View>
-              <Icon name="chevron-right" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          </View>
-        </AnimatedEntry>
-
-        {/* Pro feature sections registered at runtime by @offgrid/pro */}
-        {settingsSections.map((Section, i) => (
-          <Section key={Section.displayName ?? String(i)} />
-        ))}
-
-        {/* Dev-only tooling — stripped from release builds */}
-        {__DEV__ && (
-          <AnimatedEntry index={11} staggerMs={40} trigger={focusTrigger}>
-            <View style={styles.devButtonGroup}>
-              <View style={styles.devButton}>
-                <Text style={styles.devButtonText}>Show sync status bar</Text>
-                <AppSwitch
-                  accessibilityLabel="Show sync status bar"
-                  value={showSyncStatusBar}
-                  onValueChange={setShowSyncStatusBar}
-                />
-              </View>
-              <TouchableOpacity
-                style={styles.devButton}
-                onPress={handleSeedDemo}
-                disabled={isSeedingDemo}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isSeedingDemo ? 'Loading demo data' : 'Load demo data'
-                }
-                accessibilityState={{
-                  disabled: isSeedingDemo,
-                  busy: isSeedingDemo,
-                }}
-                testID="seed-demo-data"
-              >
-                <Icon name="database" size={14} color={colors.textMuted} />
-                <Text style={styles.devButtonText}>
-                  {isSeedingDemo ? 'Loading demo data...' : 'Load demo data'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.devButton}
-                onPress={handleResetOnboarding}
-              >
-                <Icon name="rotate-ccw" size={14} color={colors.textMuted} />
-                <Text style={styles.devButtonText}>Reset onboarding</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.devButton}
-                onPress={() => setShowDebugLogs(true)}
-              >
-                <Icon name="terminal" size={14} color={colors.textMuted} />
-                <Text style={styles.devButtonText}>Debug logs</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.devButton}
-                onPress={handleToggleDevPro}
-              >
-                <Icon
-                  name={devProDisabled ? 'unlock' : 'lock'}
-                  size={14}
-                  color={colors.textMuted}
-                />
-                <Text style={styles.devButtonText}>
-                  {devProDisabled ? 'Turn on Pro (DEV)' : 'Turn off Pro (DEV)'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </AnimatedEntry>
-        )}
-
-        </View>
-        </View>
-        <MadeWithLove />
-        {__DEV__ && (
-          <DebugLogsScreen
-            visible={showDebugLogs}
-            onClose={() => setShowDebugLogs(false)}
+      <ScrollView contentContainerStyle={styles.body}>
+        {/* Quick feature & management links */}
+        <View style={styles.section}>
+          <NavRow
+            icon="folder"
+            title="Downloads & Model Library"
+            subtitle={`${Object.keys(installedModels).length} models · ${formatMbOrGb(totalBytes)} used`}
+            onPress={() => navigation.navigate('DownloadsLibrary')}
           />
-        )}
+          <NavRow
+            icon="phone"
+            title="Voice & Live Call"
+            subtitle={`Active: ${PROVIDER_CATALOG[activeProvider].label}`}
+            onPress={() => navigation.navigate('VoiceCall')}
+          />
+          <NavRow
+            icon="key"
+            title="Provider Keys"
+            subtitle="Gemini AI Studio (free Live), OpenRouter, Groq, Ollama"
+            onPress={() => navigation.navigate('ProviderKeys')}
+          />
+          <NavRow
+            icon="eye"
+            title="Vision (Image Understanding)"
+            subtitle={
+              detectedTier >= 6
+                ? 'SmolVLM-500M / Moondream2 ready'
+                : 'Requires 6 GB+ RAM'
+            }
+            onPress={() => navigation.navigate('Vision')}
+          />
+        </View>
+
+        {/* Inference Settings */}
+        <Text style={[type.section, { color: colors.text, marginTop: 6 }]}>
+          Inference
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.labelRow}>
+            <Text style={[type.bodyMedium, { color: colors.text }]}>Temperature</Text>
+            <Text style={[type.caption, { color: colors.accent }]}>
+              {inference.temperature.toFixed(2)}
+            </Text>
+          </View>
+          <Slider
+            minimumValue={0}
+            maximumValue={1.5}
+            step={0.05}
+            value={inference.temperature}
+            onValueChange={v => updateInference({ temperature: Math.round(v * 100) / 100 })}
+            minimumTrackTintColor={colors.accent}
+            maximumTrackTintColor={colors.borderStrong}
+            thumbTintColor={colors.accent}
+          />
+
+          <Text style={[type.bodyMedium, { color: colors.text, marginTop: 10 }]}>
+            Max tokens
+          </Text>
+          <View style={styles.pillRow}>
+            {[256, 512, 1024, 2048].map(val => {
+              const active = inference.maxTokens === val;
+              return (
+                <TouchableOpacity
+                  key={val}
+                  onPress={() => updateInference({ maxTokens: val })}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? colors.accent : colors.surfaceElevated,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: active ? colors.accentText : colors.textSecondary },
+                    ]}
+                  >
+                    {val}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[type.bodyMedium, { color: colors.text, marginTop: 12 }]}>
+            Context length
+          </Text>
+          <View style={styles.pillRow}>
+            {[2048, 4096, 8192].map(val => {
+              const active = inference.contextLength === val;
+              return (
+                <TouchableOpacity
+                  key={val}
+                  onPress={() => updateInference({ contextLength: val })}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? colors.accent : colors.surfaceElevated,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: active ? colors.accentText : colors.textSecondary },
+                    ]}
+                  >
+                    {val}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[type.bodyMedium, { color: colors.text, marginTop: 12 }]}>
+            CPU threads
+          </Text>
+          <View style={styles.pillRow}>
+            {[
+              { label: 'Auto', val: 0 },
+              { label: '2', val: 2 },
+              { label: '4', val: 4 },
+              { label: '6', val: 6 },
+            ].map(item => {
+              const active = inference.threads === item.val;
+              return (
+                <TouchableOpacity
+                  key={item.label}
+                  onPress={() => updateInference({ threads: item.val })}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? colors.accent : colors.surfaceElevated,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: active ? colors.accentText : colors.textSecondary },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={{ marginTop: 14 }}>
+            <AstryxButton
+              label="Reset to defaults"
+              variant="secondary"
+              icon="refresh"
+              compact
+              onPress={resetInferenceDefaults}
+            />
+          </View>
+        </View>
+
+        {/* Appearance */}
+        <Text style={[type.section, { color: colors.text, marginTop: 6 }]}>
+          Appearance
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[type.bodyMedium, { color: colors.text }]}>Theme</Text>
+          <View style={styles.pillRow}>
+            {(['dark', 'light'] as ThemeMode[]).map(m => {
+              const active = themeMode === m;
+              return (
+                <TouchableOpacity
+                  key={m}
+                  onPress={() => setThemeMode(m)}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? colors.accent : colors.surfaceElevated,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: active ? colors.accentText : colors.textSecondary },
+                    ]}
+                  >
+                    {m === 'dark' ? 'Dark' : 'Light'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[type.bodyMedium, { color: colors.text, marginTop: 12 }]}>
+            Font size
+          </Text>
+          <View style={styles.pillRow}>
+            {(['small', 'medium', 'large'] as FontSizeOption[]).map(sz => {
+              const active = fontSize === sz;
+              return (
+                <TouchableOpacity
+                  key={sz}
+                  onPress={() => setFontSize(sz)}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? colors.accent : colors.surfaceElevated,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: active ? colors.accentText : colors.textSecondary },
+                    ]}
+                  >
+                    {sz[0].toUpperCase() + sz.slice(1)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Storage & Language */}
+        <Text style={[type.section, { color: colors.text, marginTop: 6 }]}>
+          Storage & Language
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            Model folder (app-private storage)
+          </Text>
+          <Text
+            style={[type.caption, { color: colors.textSecondary, marginTop: 3 }]}
+            numberOfLines={2}
+          >
+            {downloadManagerBridge.getModelsRootPath()}
+          </Text>
+          <Text style={[type.secondary, { color: colors.textSecondary, marginTop: 10 }]}>
+            App UI: English · Chat models reply in the language you write (English, Hindi, Urdu, etc.).
+          </Text>
+          <View style={{ marginTop: 12 }}>
+            <AstryxButton
+              label="Clear temporary cache"
+              variant="secondary"
+              compact
+              onPress={handleClearCache}
+            />
+          </View>
+        </View>
+
+        <NavRow
+          icon="sparkles"
+          title="About & Licences"
+          subtitle="v1.0.1 · Off Grid AI (MIT), OpenCode Mobile (MIT), RMBG-1.4 (Apache-2.0)"
+          onPress={() => navigation.navigate('Licences')}
+        />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  topBar: {
+    paddingHorizontal: ASTRYX_SPACING.page,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  body: {
+    padding: ASTRYX_SPACING.page,
+    gap: 10,
+    paddingBottom: 36,
+  },
+  section: { gap: 8 },
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: ASTRYX_RADIUS.card,
+    borderWidth: 1,
+  },
+  card: {
+    borderRadius: ASTRYX_RADIUS.card,
+    borderWidth: 1,
+    padding: ASTRYX_SPACING.insideLg,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  pillRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  choicePill: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 7,
+    borderRadius: ASTRYX_RADIUS.chip,
+    borderWidth: 1,
+  },
+});

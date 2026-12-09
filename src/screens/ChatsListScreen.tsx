@@ -1,653 +1,298 @@
-import { ReadinessCard } from '../components/ReadinessLine';
-import { WideAside } from './GuideScreen/WideAside';
-import { useReadinessAction } from '../hooks/useReadinessAction';
-import { useTextModelReadiness } from '../hooks/useTextModelReadiness';
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, SectionList } from 'react-native';
-import { TouchableOpacity } from '../components/Touchable';
-import { LIST_CLIPPING_PROPS } from '../constants/listClipping';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, CompositeNavigationProp } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { SwipeToDelete, type SwipeRowHandle } from '../components/SwipeToDelete';
-import Icon from 'react-native-vector-icons/Feather';
-import { Button } from '../components/Button';
-import { ModelSelectorModal } from '../components';
-import { CustomAlert, showAlert, hideAlert, AlertState, initialAlertState } from '../components/CustomAlert';
-import { AnimatedEntry } from '../components/AnimatedEntry';
-import { listRowStyle } from '../components/ListGroup';
-import { AnimatedListItem } from '../components/AnimatedListItem';
-import { ScreenHeader } from '../components/ScreenHeader';
-import { ListSearchBar } from '../components/ListSearchBar';
-import { PairedComputerSearchFooter } from '../components/PairedComputerSearchFooter';
-import { pairedComputer } from '../services/pairedComputerSearch';
-import { useFocusTrigger } from '../hooks/useFocusTrigger';
-import { useTheme, useThemedStyles } from '../theme';
-import type { ThemeColors, ThemeShadows } from '../theme';
-import { TYPOGRAPHY, SPACING } from '../constants';
-import { useChatStore, useProjectStore, useAppStore, useRemoteServerStore } from '../stores';
-import { useActiveTextModel } from '../hooks/useActiveTextModel';
-import { activeModelService, llmService, remoteServerManager } from '../services';
-import { deleteChatImages, imagesNotDeletedAlert } from '../services/chatImageCleanup';
-import { Conversation } from '../types';
-import { RootStackParamList, MainTabParamList } from '../navigation/types';
-import { byRecentActivity } from '../utils/conversationOrdering';
-import { groupChats, DEFAULT_CHAT_GROUP_BY, DEFAULT_CHAT_SORT_BY } from '../utils/chatGrouping';
-import { ChatListOptionsSheet } from '../components/ChatListOptionsSheet';
-import { SCROLL_DEPTH_PROPS } from '../constants/scrollDepth';
-import { ScreenField } from '../components/LivingField';
-import { chatKind } from '../utils/chatRow';
-import { chatTitle } from '../utils/chatTitle';
-type NavigationProp = CompositeNavigationProp<
-  BottomTabNavigationProp<MainTabParamList, 'ChatsTab'>,
-  NativeStackNavigationProp<RootStackParamList>
->;
+import React, { useMemo, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { ASTRYX_RADIUS, ASTRYX_SPACING, useTheme } from '../theme';
+import { getCatalogModelById } from '../services/catalogService';
+import { useChatStore } from '../stores/chatStore';
+import { useModelStore } from '../stores/modelStore';
+import { KeylineIcon } from '../components/icons/KeylineIcon';
+import { EmptyState } from '../components/ui/EmptyState';
+import { AstryxButton } from '../components/ui/AstryxButton';
 
-const SEARCH_BAR = { placeholder: 'Search chats', clearLabel: 'Clear chat search', testID: 'chat-search-input' };
+export const ChatsListScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
+  const { colors, type } = useTheme();
+  const navigation = useNavigation<any>();
 
-export interface ChatsListScreenProps {
-  /** On a wide window the list sits beside the open chat: that chat's row is marked. */
-  openConversationId?: string;
-}
+  const sessions = useChatStore(s => s.sessions);
+  const deleteSession = useChatStore(s => s.deleteSession);
+  const exportSessionTxt = useChatStore(s => s.exportSessionTxt);
+  const installed = useModelStore(s => s.installedModels);
 
-export const ChatsListScreen: React.FC<ChatsListScreenProps> = ({ openConversationId }) => {
-  const navigation = useNavigation<NavigationProp>();
-  const focusTrigger = useFocusTrigger();
-  const { colors } = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const conversations = useChatStore(s => s.conversations);
-  const { deleteConversation, setActiveConversation } = useChatStore.getState();
-  const { getProject } = useProjectStore();
-  const activeImageModelId = useAppStore(s => s.activeImageModelId);
-  const { modelId: activeTextModelId } = useActiveTextModel();
-  const [alertState, setAlertState] = useState<AlertState>(initialAlertState);
-  const [showModelSelector, setShowModelSelector] = useState(false);
-  const [isModelLoading, setIsModelLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  // The view menu (Group by, Sort by), kept in settings so the list opens the way it was left.
-  const groupBy = useAppStore(s => s.settings.chatsGroupBy) ?? DEFAULT_CHAT_GROUP_BY;
-  const sortBy = useAppStore(s => s.settings.chatsSortBy) ?? DEFAULT_CHAT_SORT_BY;
-  const updateSettings = useAppStore(s => s.updateSettings);
-  const projects = useProjectStore(s => s.projects);
-  const [viewMenuOpen, setViewMenuOpen] = useState(false);
-  // Folded sections, by key; a fold lasts while the tab is open.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const [selecting, setSelecting] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [query, setQuery] = useState('');
+  const [filterModelId, setFilterModelId] = useState<string | null>(null);
 
-  const activeVideoModelId = useAppStore(s => s.activeVideoModelId);
-  const remoteVideoServerId = useRemoteServerStore(s => s.activeRemoteMediaServerIds.video);
-  const hasModels = !!activeTextModelId || !!activeImageModelId || !!activeVideoModelId || !!remoteVideoServerId;
+  const downloadedChatModels = useMemo(
+    () =>
+      Object.keys(installed)
+        .map(id => getCatalogModelById(id))
+        .filter(
+          (m): m is NonNullable<typeof m> =>
+            !!m &&
+            (m.category === 'chat' ||
+              m.category === 'coding' ||
+              m.category === 'vision'),
+        ),
+    [installed],
+  );
 
-  const openConversationRef = useRef(openConversationId);
-  useEffect(() => {
-    openConversationRef.current = openConversationId;
-  }, [openConversationId]);
+  const filteredSessions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sessions
+      .filter(s => !filterModelId || s.modelId === filterModelId)
+      .filter(
+        s =>
+          !q ||
+          s.title.toLowerCase().includes(q) ||
+          s.messages.some(m => m.content.toLowerCase().includes(q)),
+      );
+  }, [sessions, filterModelId, query]);
 
-  const handleChatPress = (conversation: Conversation) => {
-    setActiveConversation(conversation.id);
-    navigation.navigate('Chat', { conversationId: conversation.id });
-  };
-
-  const handleNewChat = () => {
-    if (hasModels) {
-      // Beside an open chat the Chat route is already showing: clear it, or New keeps the old chat open.
-      setActiveConversation(null);
-      navigation.navigate('Chat', {});
-      return;
-    }
-    setShowModelSelector(true);
-  };
-
-  const handleSelectTextModel = (model: any) => {
-    activeModelService.selectTextModel(model.id);
-    setShowModelSelector(false);
-    setActiveConversation(null);
-    navigation.navigate('Chat', {});
-  };
-
-  const handleUnloadTextModel = async () => {
-    setIsModelLoading(true);
+  const handleExport = async (sessionId: string) => {
     try {
-      remoteServerManager.clearActiveRemoteModel();
-      if (llmService.isModelLoaded()) {
-        await activeModelService.unloadTextModel();
-      }
-    } finally {
-      setIsModelLoading(false);
+      const path = await exportSessionTxt(sessionId);
+      Alert.alert('Exported', `Saved ${path.split('/').pop()}`);
+    } catch (err: any) {
+      Alert.alert('Export failed', err?.message || 'Could not export chat.');
     }
   };
-
-  const handleUnloadImageModel = async () => {
-    setIsModelLoading(true);
-    try {
-      await activeModelService.unloadImageModel();
-    } finally {
-      setIsModelLoading(false);
-    }
-  };
-
-  const reportImagesNotDeleted = (count: number) => {
-    if (count > 0) setAlertState(imagesNotDeletedAlert(count));
-  };
-
-  const handleDeleteChat = (conversation: Conversation) => {
-    setAlertState(showAlert(
-      'Delete Chat',
-      `Delete "${conversation.title}"? This will also delete all images generated in this chat.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setAlertState(hideAlert());
-            const notDeleted = await deleteChatImages(conversation.id);
-            deleteConversation(conversation.id);
-            // Beside the open chat: deleting that chat leaves a fresh one in its place, never a blank pane.
-            // Read the open chat now, not when the alert opened: another may have been opened meanwhile.
-            if (openConversationRef.current === conversation.id) navigation.navigate('Chat', {});
-            reportImagesNotDeleted(notDeleted);
-          },
-        },
-      ]
-    ));
-  };
-
-  const stopSelecting = () => {
-    setSelecting(false);
-    setSelectedIds(new Set());
-  };
-
-  const handleBulkDelete = () => {
-    const selected = conversations.filter(conversation => selectedIds.has(conversation.id));
-    if (selected.length === 0) return;
-    setAlertState(showAlert(
-      'Delete Chats',
-      `Delete ${selected.length} chats? This will also delete all images generated in these chats.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setAlertState(hideAlert());
-            let notDeleted = 0;
-            for (const conversation of selected) {
-              notDeleted += await deleteChatImages(conversation.id);
-              deleteConversation(conversation.id);
-            }
-            stopSelecting();
-            reportImagesNotDeleted(notDeleted);
-          },
-        },
-      ],
-    ));
-  };
-
-  // One line per chat, on the page: its title, its project when it has one, and a quiet icon for an
-  // image or video chat. No box, no hairlines, no reply preview and no time: the day heading says
-  // when, as in ChatGPT, Claude and Gemini (Mac, 2026-11-07: the card list read like settings).
-
-  // One row open at a time, and an open row closes on a tap elsewhere or a scroll.
-  const openRow = useRef<SwipeRowHandle | null>(null);
-  const rowRefs = useRef(new Map<string, SwipeRowHandle | null>());
-  const closeOpenRow = () => {
-    openRow.current?.close();
-    openRow.current = null;
-  };
-
-  const renderChat = ({ item }: { item: Conversation }) => {
-    // Grouped by project, the header already names it: no tag on each row.
-    const project = item.projectId && shownGroupBy !== 'project' ? getProject(item.projectId) : null;
-    const selected = selectedIds.has(item.id);
-    const index = listIndex.get(item.id) ?? 0;
-    const kind = chatKind(item.messages);
-
-    return (
-      <SwipeToDelete
-        ref={ref => {
-          rowRefs.current.set(item.id, ref);
-        }}
-        onSwipeableWillOpen={() => {
-          const row = rowRefs.current.get(item.id) ?? null;
-          if (openRow.current && openRow.current !== row) openRow.current.close();
-          openRow.current = row;
-        }}
-        enabled={!selecting}
-        onDelete={() => handleDeleteChat(item)}
-        label={item.title}
-      >
-        <AnimatedListItem
-          index={index}
-          trigger={focusTrigger}
-          style={item.id === openConversationId && !selecting ? [styles.chatItem, styles.chatItemOpen] : styles.chatItem}
-          onPress={() => {
-            if (openRow.current) {
-              closeOpenRow();
-              return;
-            }
-            if (!selecting) {
-              handleChatPress(item);
-              return;
-            }
-            setSelectedIds(current => {
-              const next = new Set(current);
-              if (next.has(item.id)) next.delete(item.id);
-              else next.add(item.id);
-              return next;
-            });
-          }}
-          testID={`conversation-item-${index}`}
-        >
-          {selecting ? (
-            <Icon
-              name={selected ? 'check-square' : 'square'}
-              size={18}
-              color={selected ? colors.primary : colors.textMuted}
-            />
-          ) : null}
-          <Text style={styles.chatTitle} numberOfLines={1}>
-            {chatTitle(item.title)}
-          </Text>
-          {project ? (
-            <Text style={styles.projectName} numberOfLines={1}>
-              {project.name}
-            </Text>
-          ) : null}
-          {kind !== 'text' ? (
-            <Icon name={kind === 'video' ? 'video' : 'image'} size={14} color={colors.textMuted} />
-          ) : null}
-        </AnimatedListItem>
-      </SwipeToDelete>
-    );
-  };
-
-  const sortedConversations = useMemo(() => byRecentActivity(conversations), [conversations]);
-  // The field shows each key at once; the scan through every message of every chat (1268 on the
-  // test phone) follows when React has time, so typing never waits on it (hand test 45).
-  const deferredQuery = useDeferredValue(searchQuery);
-  const visibleConversations = useMemo(() => {
-    const query = deferredQuery.trim().toLowerCase();
-    if (!query) return sortedConversations;
-    return sortedConversations.filter(conversation =>
-      conversation.title.toLowerCase().includes(query) ||
-      conversation.messages.some(message => message.content.toLowerCase().includes(query)),
-    );
-  }, [deferredQuery, sortedConversations]);
-  // The view menu ticks the choice at once; regrouping every chat (1280 on the test phone) follows
-  // when React has time, so the tick never waits on the list (it took ~7 s, Android 2026-11-10).
-  const shownGroupBy = useDeferredValue(groupBy);
-  const shownSortBy = useDeferredValue(sortBy);
-  const regrouping = shownGroupBy !== groupBy || shownSortBy !== sortBy;
-  const grouped = useMemo(() => {
-    const names = new Map(projects.map(project => [project.id, project.name]));
-    return groupChats(visibleConversations, { groupBy: shownGroupBy, sortBy: shownSortBy, projectName: id => names.get(id) });
-  }, [visibleConversations, shownGroupBy, shownSortBy, projects]);
-  // A folded section keeps its header and hides its chats; a search shows every match, folded or not.
-  const searching = deferredQuery.trim() !== '';
-  const shut = (key: string) => folded.has(key) && !searching;
-  const foldHint = (section: { key: string; count: number }): string | undefined => {
-    if (searching) return undefined;
-    return shut(section.key) ? `Shows ${section.count} chats` : 'Hides these chats';
-  };
-  const sections = useMemo(
-    () => grouped.map(section => ({
-      ...section,
-      count: section.data.length,
-      data: folded.has(section.key) && !searching ? [] : section.data,
-    })),
-    [grouped, folded, searching],
-  );
-  const toggleSection = (key: string) =>
-    setFolded(current => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  const listIndex = useMemo(
-    () => new Map(grouped.flatMap(section => section.data).map((conversation, index) => [conversation.id, index])),
-    [grouped],
-  );
-  const computerResults = selecting ? null : (
-    <PairedComputerSearchFooter
-      query={searchQuery}
-      conversations={conversations}
-      listed={visibleConversations}
-      onOpenChat={conversationId => {
-        setActiveConversation(conversationId);
-        navigation.navigate('Chat', { conversationId });
-      }}
-    />
-  );
-  // With no chats yet, a paired computer is still worth searching: the bar stays.
-  const hasComputer = useRemoteServerStore(s => !!pairedComputer(s.servers, s.activeServerId));
-  const searchBar = <ListSearchBar value={searchQuery} onChangeText={setSearchQuery} {...SEARCH_BAR} />;
-  const allVisibleSelected =
-    visibleConversations.length > 0 &&
-    visibleConversations.every(conversation => selectedIds.has(conversation.id));
-
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* The living field behind the tab, resting while the tab is hidden. */}
-      <ScreenField />
-      <ScreenHeader
-        title="Chats"
-        variant="tab"
-        barBelow={sortedConversations.length > 0 || hasComputer}
-        right={
-          selecting ? (
-            <Button
-              title=""
-              accessibilityLabel="Cancel selection"
-              variant="ghost"
-              size="small"
-              onPress={stopSelecting}
-              icon={<Icon name="x" size={16} color={colors.text} />}
-            />
-          ) : (
-            <View style={styles.headerActions}>
-              {conversations.length > 0 ? (
-                <Button
-                  title=""
-                  accessibilityLabel="View options"
-                  variant="ghost"
-                  size="small"
-                  onPress={() => setViewMenuOpen(true)}
-                  icon={<Icon name="sliders" size={16} color={colors.text} />}
-                  testID="chats-view-options"
-                />
-              ) : null}
-              {conversations.length > 0 ? (
-                <Button
-                  title=""
-                  accessibilityLabel="Select chats"
-                  variant="ghost"
-                  size="small"
-                  onPress={() => setSelecting(true)}
-                  icon={<Icon name="check-square" size={16} color={colors.text} />}
-                />
-              ) : null}
-              <Button
-                title="New"
-                variant="hero"
-                size="small"
-                onPress={handleNewChat}
-                icon={<Icon name="plus" size={16} color={colors.primary} />}
-              />
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 10,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        <Text style={[type.title, { color: colors.text }]}>Chats</Text>
+
+        <View
+          style={[
+            styles.searchBar,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <KeylineIcon name="search" size={16} color={colors.textMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search saved chats…"
+            placeholderTextColor={colors.textMuted}
+            style={[type.body, styles.searchInput, { color: colors.text }]}
+          />
+        </View>
+
+        {downloadedChatModels.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}
+          >
+            <TouchableOpacity
+              onPress={() => setFilterModelId(null)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: !filterModelId ? colors.accent : colors.surface,
+                  borderColor: !filterModelId ? colors.accent : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  type.caption,
+                  { color: !filterModelId ? colors.accentText : colors.textSecondary },
+                ]}
+              >
+                All models
+              </Text>
+            </TouchableOpacity>
+            {downloadedChatModels.map(m => {
+              const active = filterModelId === m.id;
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  onPress={() => setFilterModelId(active ? null : m.id)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? colors.accent : colors.surface,
+                      borderColor: active ? colors.accent : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      type.caption,
+                      { color: active ? colors.accentText : colors.textSecondary },
+                    ]}
+                  >
+                    {m.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
+
+      <FlatList
+        data={filteredSessions}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => {
+          const modelName = getCatalogModelById(item.modelId)?.name ?? item.modelId;
+          const isInstalled = !!installed[item.modelId];
+          return (
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <TouchableOpacity
+                style={{ flex: 1 }}
+                onPress={() => {
+                  if (!isInstalled) {
+                    Alert.alert(
+                      'Model not downloaded',
+                      `Download ${modelName} from the Store to continue this chat.`,
+                    );
+                    return;
+                  }
+                  navigation.navigate('Chat', {
+                    modelId: item.modelId,
+                    sessionId: item.id,
+                  });
+                }}
+              >
+                <Text
+                  style={[type.bodyMedium, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  {item.title}
+                </Text>
+                <Text
+                  style={[type.caption, { color: colors.textSecondary, marginTop: 3 }]}
+                >
+                  {modelName} · {item.messages.length} msgs ·{' '}
+                  {new Date(item.updatedAt).toLocaleDateString()}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => handleExport(item.id)}
+                hitSlop={8}
+                style={styles.iconBtn}
+                accessibilityLabel="Export chat as .txt"
+              >
+                <KeylineIcon name="share" size={17} color={colors.textSecondary} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => deleteSession(item.id)}
+                hitSlop={8}
+                style={styles.iconBtn}
+                accessibilityLabel="Delete chat"
+              >
+                <KeylineIcon name="trash" size={17} color={colors.danger} />
+              </TouchableOpacity>
             </View>
+          );
+        }}
+        ListEmptyComponent={
+          downloadedChatModels.length > 0 ? (
+            <EmptyState
+              icon="chat"
+              title="No chats yet"
+              description="Start an offline conversation with one of your downloaded models."
+            >
+              {downloadedChatModels.slice(0, 2).map(m => (
+                <AstryxButton
+                  key={m.id}
+                  label={`Chat with ${m.name}`}
+                  icon="chat"
+                  onPress={() => navigation.navigate('Chat', { modelId: m.id })}
+                />
+              ))}
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon="store"
+              title="Download a model first"
+              description="Visit the Store tab to download a Chat or Coding model such as LFM3 1.7B."
+            >
+              <AstryxButton
+                label="Browse Model Store"
+                icon="store"
+                onPress={() => navigation.navigate('StoreTab')}
+              />
+            </EmptyState>
           )
         }
       />
-
-      {sortedConversations.length === 0 && hasComputer ? searchBar : null}
-      {sortedConversations.length === 0 && hasComputer && searchQuery.trim() ? computerResults : null}
-      {sortedConversations.length === 0 ? (hasComputer && searchQuery.trim() ? null : (
-        // Wide window: the way to start beside what a chat gives you.
-        <WideAside pictureIds={['phone-chat', 'phone-voice']}>
-          <View style={styles.emptyState}>
-            <AnimatedEntry index={0} staggerMs={60} trigger={focusTrigger}>
-              <View style={styles.emptyIcon}>
-                <Icon name="message-circle" size={32} color={colors.textMuted} />
-              </View>
-            </AnimatedEntry>
-            <AnimatedEntry index={1} staggerMs={60} trigger={focusTrigger}>
-              <Text style={styles.emptyTitle}>No chats yet</Text>
-            </AnimatedEntry>
-            <AnimatedEntry index={2} staggerMs={60} trigger={focusTrigger}>
-              {hasModels ? (
-                <Text style={styles.emptyText}>Start a new conversation to begin chatting with your local AI.</Text>
-              ) : (
-                <ChatsReadiness onChooseModel={handleNewChat} />
-              )}
-            </AnimatedEntry>
-            {hasModels && (
-              <AnimatedListItem index={3} staggerMs={60} trigger={focusTrigger} hapticType="impactLight" style={styles.emptyButton} onPress={handleNewChat}>
-                <Icon name="plus" size={18} color={colors.primary} />
-                <Text style={styles.emptyButtonText}>New chat</Text>
-              </AnimatedListItem>
-            )}
-          </View>
-        </WideAside>
-      )) : (
-        <>
-          {searchBar}
-          {selecting ? (
-            <View style={styles.selectionBar}>
-              <Text style={styles.selectionCount}>{selectedIds.size} selected</Text>
-              <Button
-                title={allVisibleSelected ? 'Clear' : 'Select all'}
-                variant="ghost"
-                size="small"
-                onPress={() => {
-                  setSelectedIds(
-                    allVisibleSelected
-                      ? new Set()
-                      : new Set(visibleConversations.map(conversation => conversation.id)),
-                  );
-                }}
-              />
-              <Button
-                title=""
-                accessibilityLabel="Delete selected chats"
-                variant="ghost"
-                size="small"
-                disabled={selectedIds.size === 0}
-                onPress={handleBulkDelete}
-                icon={<Icon name="trash-2" size={16} color={colors.error} />}
-              />
-            </View>
-          ) : null}
-          <SectionList
-            {...SCROLL_DEPTH_PROPS}
-            onScrollBeginDrag={closeOpenRow}
-            sections={sections}
-            renderItem={renderChat}
-            renderSectionHeader={({ section }) =>
-              // An ungrouped list has one untitled section and no header.
-              section.title ? (
-                // While searching every match shows, so the header reads open, and a tap there cannot
-                // change the fold that comes back when the search is cleared.
-                <TouchableOpacity
-                  style={styles.sectionHeader}
-                  onPress={() => toggleSection(section.key)}
-                  disabled={searching}
-                  accessibilityRole="header"
-                  accessibilityLabel={section.title}
-                  accessibilityHint={foldHint(section)}
-                  accessibilityState={{ expanded: !shut(section.key), disabled: searching }}
-                  testID={`chats-section-${section.key}`}
-                >
-                  <Text style={styles.sectionLabel}>{section.title}</Text>
-                  <Icon name={shut(section.key) ? 'chevron-right' : 'chevron-down'} size={14} color={colors.textMuted} />
-                </TouchableOpacity>
-              ) : null
-            }
-            stickySectionHeadersEnabled={false}
-            // Day headings count as items: render enough on first paint for the first screenful of chats.
-            initialNumToRender={20}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-            {...LIST_CLIPPING_PROPS}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            ListEmptyComponent={
-              <Text style={styles.noMatches}>No chats match your search.</Text>
-            }
-            ListFooterComponent={computerResults}
-            testID="conversation-list"
-          />
-        </>
-      )}
-      <ChatListOptionsSheet
-        visible={viewMenuOpen}
-        onClose={() => setViewMenuOpen(false)}
-        groupBy={groupBy}
-        sortBy={sortBy}
-        working={regrouping}
-        onChange={next => {
-          setFolded(new Set());
-          updateSettings({ chatsGroupBy: next.groupBy, chatsSortBy: next.sortBy });
-        }}
-      />
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        buttons={alertState.buttons}
-        onClose={() => setAlertState(hideAlert())}
-      />
-      <ModelSelectorModal
-        visible={showModelSelector}
-        onClose={() => setShowModelSelector(false)}
-        onSelectModel={handleSelectTextModel}
-        onUnloadModel={handleUnloadTextModel}
-        onUnloadImageModel={handleUnloadImageModel}
-        isLoading={isModelLoading}
-        onAddServer={() => {
-          setShowModelSelector(false);
-          navigation.navigate('RemoteServers');
-        }}
-        onBrowseModels={(tab) => {
-          setShowModelSelector(false);
-          // Through Main: beside an open chat this list lives on the Chat route, outside the tabs.
-          navigation.navigate('Main', { screen: 'ModelsTab', params: { initialTab: tab === 'search' ? 'embedding' : tab } });
-        }}
-        onSelectionComplete={() => {
-          setShowModelSelector(false);
-          navigation.navigate('Chat', {});
-        }}
-      />
-    </SafeAreaView>
+    </View>
   );
 };
 
-const createStyles = (colors: ThemeColors, _shadows: ThemeShadows) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    paddingHorizontal: ASTRYX_SPACING.page,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
-  // brand Mobile profile: standard screen padding is 24px.
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    height: 40,
+    borderRadius: ASTRYX_RADIUS.button,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 0,
+  },
+  chipsRow: {
+    gap: 8,
+    paddingTop: 10,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: ASTRYX_RADIUS.chip,
+    borderWidth: 1,
+  },
   list: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.lg,
+    padding: ASTRYX_SPACING.page,
+    gap: 10,
   },
-  headerActions: {
-    flexDirection: 'row' as const,
-    gap: SPACING.sm,
-  },
-  selectionBar: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-  },
-  selectionCount: {
-    ...TYPOGRAPHY.meta,
-    color: colors.textSecondary,
-    flex: 1,
-  },
-  noMatches: {
-    ...TYPOGRAPHY.bodySmall,
-    color: colors.textSecondary,
-    textAlign: 'center' as const,
-    paddingVertical: SPACING.xxl,
-  },
-  // One line per chat, flat on the page (no box, no hairlines), 48 pt tall. The row's own 8 pt inset
-  // plus the list's 16 pt puts every title on the 24 pt page edge.
-  chatItem: {
-    ...listRowStyle,
-    gap: SPACING.sm,
-    minHeight: 48,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    borderRadius: 10,
-  },
-  chatItemOpen: {
-    backgroundColor: colors.surfaceLight,
-  },
-  chatTitle: {
-    ...TYPOGRAPHY.body,
-    color: colors.text,
-    flex: 1,
-  },
-  projectName: {
-    ...TYPOGRAPHY.meta,
-    fontSize: 11,
-    color: colors.textMuted,
-    maxWidth: 120,
-  },
-  // A section's header: its name (a day or a project) and a chevron that folds it, like Claude's list.
-  sectionHeader: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    alignSelf: 'flex-start' as const,
-    gap: SPACING.xs,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.xs,
-    paddingHorizontal: SPACING.sm,
-  },
-  sectionLabel: {
-    ...TYPOGRAPHY.label,
-    fontSize: 11,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    color: colors.textMuted,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
-    paddingHorizontal: SPACING.md,
-  },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 8,
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: ASTRYX_RADIUS.card,
     borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    marginBottom: SPACING.xl - SPACING.xs,
+    gap: 8,
   },
-  emptyTitle: {
-    ...TYPOGRAPHY.h2,
-    color: colors.text,
-    marginBottom: SPACING.sm,
-  },
-  emptyText: {
-    ...TYPOGRAPHY.bodySmall,
-    color: colors.textSecondary,
-    textAlign: 'center' as const,
-    lineHeight: 20,
-    marginBottom: SPACING.xl,
-  },
-  emptyButton: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: colors.primary,
-    paddingHorizontal: SPACING.xl - SPACING.xs,
-    paddingVertical: SPACING.md,
-    borderRadius: 8,
-    gap: SPACING.sm,
-  },
-  emptyButtonText: {
-    ...TYPOGRAPHY.body,
-    color: colors.primary,
+  iconBtn: {
+    padding: 6,
   },
 });
-
-/** No model to chat with, or its computer is asleep: the line and its step, in place of a sentence. */
-const ChatsReadiness: React.FC<{ onChooseModel: () => void }> = ({ onChooseModel }) => {
-  const { readiness, retry } = useTextModelReadiness();
-  const onAction = useReadinessAction({ onChooseModel, onRetry: retry });
-  return <ReadinessCard readiness={readiness} onAction={onAction} testID="chats-readiness" />;
-};

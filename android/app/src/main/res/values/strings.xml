@@ -1,5 +1,3 @@
 <resources>
-    <string name="app_name">Off Grid AI</string>
-    <string name="process_text_action_label">Copy to Off Grid AI</string>
-    <string name="improve_text_action_label">Improve with Off Grid AI</string>
+    <string name="app_name">LocalLab</string>
 </resources>
